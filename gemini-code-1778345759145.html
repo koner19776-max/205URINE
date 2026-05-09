@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>藥理學：泌尿系統蘋果樹</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { 
+            margin: 0; 
+            background-image: url('https://cdn.phototourl.com/free/2026-05-09-f7317de6-ca31-4952-a151-24909228e901.jpg'); 
+            background-size: cover; 
+            background-position: center; 
+            background-repeat: no-repeat;
+            background-attachment: fixed;
+            font-family: "Microsoft JhengHei", sans-serif; 
+            overflow: hidden; 
+            height: 100vh;
+            width: 100vw;
+        }
+        
+        #game-world { position: relative; width: 100vw; height: 100vh; }
+        
+        /* UI 介面 - 左上角計分 */
+        #game-ui { 
+            position: absolute; 
+            top: 20px; 
+            left: 20px; 
+            z-index: 5;
+            background: rgba(255,255,255,0.85); 
+            padding: 15px; 
+            border-radius: 12px; 
+            border: 2px solid #27ae60;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        #tree-container { position: absolute; width: 100%; height: 100%; z-index: 2; }
+
+        /* 蘋果樣式 */
+        .apple { 
+            position: absolute; width: 45px; height: 45px; background: #ff4d4d; 
+            border-radius: 50%; cursor: pointer; transition: transform 0.2s; z-index: 3;
+            box-shadow: inset -4px -4px 8px rgba(0,0,0,0.3), 2px 2px 5px rgba(0,0,0,0.2);
+        }
+        .apple:hover { transform: scale(1.2); }
+        .apple::before { content: ""; position: absolute; top: -6px; left: 20px; width: 4px; height: 10px; background: #4e342e; }
+
+        /* 題目彈跳視窗 */
+        #quiz-overlay { 
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; 
+            background: rgba(0,0,0,0.7); z-index: 10; justify-content: center; align-items: center; 
+        }
+        #quiz-box { background: white; padding: 30px; border-radius: 15px; width: 90%; max-width: 400px; text-align: center; border: 5px solid #2ecc71; }
+        .option-btn { 
+            display: block; width: 100%; margin: 10px 0; padding: 12px; 
+            background: #3498db; color: white; border: none; border-radius: 8px; cursor: pointer; font-size: 16px;
+            transition: background 0.3s;
+        }
+        .option-btn:hover { background: #2980b9; }
+
+        /* 結算畫面 */
+        #result-screen { 
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; 
+            background: rgba(44, 62, 80, 0.95); color: white; z-index: 20; flex-direction: column; justify-content: center; align-items: center; text-align: center;
+        }
+        #restart-btn { padding: 12px 35px; background: #27ae60; color: white; border: none; border-radius: 5px; cursor: pointer; margin-top: 20px; font-size: 18px; }
+    </style>
+</head>
+<body>
+
+<div id="game-world">
+    <div id="game-ui">
+        <h1 style="color: #2c3e50; margin: 0; font-size: 20px;">泌尿藥理學：採收知識果實</h1>
+        <p style="margin: 5px 0;">點擊蘋果回答問題！剩餘：<span id="remaining" style="font-weight: bold; color: #e74c3c;">5</span> 顆</p>
+    </div>
+
+    <div id="tree-container">
+        <div class="apple" style="top: 28%; left: 47%;" onclick="openQuiz(0, this)"></div>
+        <div class="apple" style="top: 36%; left: 35%;" onclick="openQuiz(1, this)"></div>
+        <div class="apple" style="top: 33%; left: 56%;" onclick="openQuiz(2, this)"></div>
+        <div class="apple" style="top: 48%; left: 42%;" onclick="openQuiz(3, this)"></div>
+        <div class="apple" style="top: 45%; left: 52%;" onclick="openQuiz(4, this)"></div>
+    </div>
+</div>
+
+<div id="quiz-overlay">
+    <div id="quiz-box">
+        <h3 id="question-text" style="color: #2c3e50;">題目載入中...</h3>
+        <div id="options-container"></div>
+    </div>
+</div>
+
+<div id="result-screen">
+    <h1 style="font-size: 40px; color: #f1c40f;">測驗結束！</h1>
+    <p style="font-size: 24px;">總得分：<span id="final-score">0</span> / 50</p>
+    <p id="feedback" style="font-size: 18px; margin-top: 10px; padding: 0 20px;"></p>
+    <button id="restart-btn" onclick="location.reload()">再玩一次</button>
+</div>
+
+<script>
+    let score = 0;
+    let answeredCount = 0;
+    let currentAppleElement = null;
+
+    const questions = [
+        { q: "Furosemide (Lasix) 主要作用於腎小管的哪一部分？", options: ["近曲小管", "亨利氏環上升枝", "遠曲小管", "集尿管"], a: 1 },
+        { q: "關於保鉀利尿劑 Spironolactone 的敘述，何者正確？", options: ["是 Aldosterone 的拮抗劑", "會造成低血鉀", "作用在腎絲球", "效果最強的利尿劑"], a: 0 },
+        { q: "哪種藥物可用於緩解泌尿道感染疼痛，但會使尿液呈橘紅色？", options: ["Bethanechol", "Finasteride", "Phenazopyridine", "Mannitol"], a: 2 },
+        { q: "Acetazolamide 屬於哪一類利尿劑？", options: ["滲透性利尿劑", "碳酸酐酶抑制劑", "Thiazide 類", "保鉀利尿劑"], a: 1 },
+        { q: "Finasteride 用於治療前列腺肥大的機轉是抑制何種酵素？", options: ["COX-2", "ACE", "5α-還原酶", "MAO"], a: 2 }
+    ];
+
+    function openQuiz(index, element) {
+        currentAppleElement = element;
+        const qData = questions[index];
+        document.getElementById('question-text').innerText = qData.q;
+        const optionsDiv = document.getElementById('options-container');
+        optionsDiv.innerHTML = '';
+        qData.options.forEach((opt, i) => {
+            const btn = document.createElement('button');
+            btn.className = 'option-btn';
+            btn.innerText = opt;
+            btn.onclick = () => checkAnswer(i === qData.a);
+            optionsDiv.appendChild(btn);
+        });
+        document.getElementById('quiz-overlay').style.display = 'flex';
+    }
+
+    function checkAnswer(isCorrect) {
+        if (isCorrect) {
+            alert("✅ 回答正確！得到 10 分");
+            score += 10;
+        } else {
+            alert("❌ 答錯了，這題要再溫習喔！");
+        }
+        document.getElementById('quiz-overlay').style.display = 'none';
+        currentAppleElement.style.visibility = 'hidden'; 
+        answeredCount++;
+        document.getElementById('remaining').innerText = 5 - answeredCount;
+        if (answeredCount === 5) {
+            setTimeout(showFinalResult, 500);
+        }
+    }
+
+    function showFinalResult() {
+        document.getElementById('result-screen').style.display = 'flex';
+        document.getElementById('final-score').innerText = score;
+        let msg = score === 50 ? "🎉 太完美了！你是泌尿藥理大師！" : (score >= 30 ? "👍 表現不錯，再努力一點就能滿分！" : "📖 建議再回去複習一下 PDF 講義喔。");
+        document.getElementById('feedback').innerText = msg;
+    }
+</script>
+
+</body>
+</html>
